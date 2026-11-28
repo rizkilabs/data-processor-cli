@@ -19,3 +19,7 @@ class RuleConfigError(DataProcessorError):
     
 class TransformError(DataProcessorError):
     """Raised when a transformation cannot be applied, e.g. a bad filter or column."""
+
+
+class DataWriteError(DataProcessorError):
+    """Raised when a result cannot be written to disk."""
