@@ -23,3 +23,11 @@ class TransformError(DataProcessorError):
 
 class DataWriteError(DataProcessorError):
     """Raised when a result cannot be written to disk."""
+
+
+class CleaningError(DataProcessorError):
+    """Raised when cleaning options are invalid, e.g. an unknown column or fill strategy."""
+
+
+class LogSetupError(DataProcessorError):
+    """Raised when logging cannot be configured, e.g. the log file is not writable."""
