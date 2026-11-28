@@ -58,6 +58,66 @@ JSON file (use the normalized, lowercase column names):
 All rules except `not_null` skip missing values, so "missing" and "invalid"
 are reported separately.
 
+## Processing Operations
+
+| Operation  | Description                                                          |
+| ---------- | -------------------------------------------------------------------- |
+| Statistics | Count, mean, std, min, quartiles, median, and max per numeric column |
+| Filter     | Keep rows that match every condition, e.g. `age>=30`                 |
+| Sort       | Order rows by a column; missing values always go last                |
+| Aggregate  | Group rows and compute `column:function`, e.g. `salary:mean`         |
+| Outliers   | Flag values outside 1.5 x IQR (interquartile range)                  |
+| Normalize  | Add a min-max or z-score scaled copy of numeric columns              |
+
+Filter conditions use `column operator value` with the operators
+`==`, `!=`, `>`, `>=`, `<`, `<=`. Numbers, dates (`2023-03-01`), and text
+(`region==North`) are supported. Missing values never match a condition.
+
+Aggregation functions: `count`, `sum`, `mean`, `median`, `min`, `max`, `std`.
+Rows with a missing group key are left out of the result.
+
+## Usage
+
+Run the tool with `python -m data_processor <command> <input> [options]`.
+Put the input file right after the command name.
+
+```bash
+# Clean a dataset and save the result
+python -m data_processor clean sample_data/messy_users.csv -o output/clean_users.csv
+
+# Validate against a rules file (exit code 3 when issues are found)
+python -m data_processor validate sample_data/messy_users.csv --rules sample_data/rules_users.json
+
+# Summary statistics
+python -m data_processor stats sample_data/messy_users.csv --columns age salary
+
+# Filter and sort (always quote conditions so the shell does not treat > as a redirect)
+python -m data_processor filter sample_data/sales.csv --where "unit_price>=100" --sort unit_price --desc
+
+# Group by and aggregate
+python -m data_processor aggregate sample_data/sales.csv --group-by region --metrics quantity:sum unit_price:mean
+```
+
+### Common options
+
+| Option              | Description                                                      |
+| ------------------- | ---------------------------------------------------------------- |
+| `-o`, `--output`    | Save the result to a `.csv` or `.json` file (otherwise preview)  |
+| `--fill`            | Fill missing numbers: `none` (default), `median`, `mean`, `zero` |
+| `--text-fill`       | Replacement for missing text values                              |
+| `--required`        | Drop rows with no value in these columns                         |
+| `--numeric-columns` | Columns to treat as numbers (default: auto-detect)               |
+| `--date-columns`    | Columns to treat as dates (default: names containing `date`)     |
+
+### Exit codes
+
+| Code | Meaning                            |
+| ---- | ---------------------------------- |
+| 0    | Success                            |
+| 1    | Error (bad file, bad option, etc.) |
+| 2    | Invalid command-line usage         |
+| 3    | Validation found issues            |
+
 ## Setup
 
     python -m venv .venv
