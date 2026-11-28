@@ -160,3 +160,113 @@ def sort_rows(
     return df.sort_values(
         name, ascending=not descending, na_position="last", kind="stable"
     ).reset_index(drop=True)
+
+
+
+# Aggregation functions supported by aggregate()
+AGGREGATION_FUNCTIONS = ["count", "sum", "mean", "median", "min", "max", "std"]
+
+# Scaling methods supported by normalize_columns()
+SCALING_METHODS = ["minmax", "zscore"]
+
+
+def parse_aggregation(text: str) -> tuple[str, str]:
+    """Split a 'column:function' string, e.g. 'salary:mean'."""
+    column, separator, func = text.partition(":")
+    column, func = column.strip(), func.strip().lower()
+
+    if not separator or not column or func not in AGGREGATION_FUNCTIONS:
+        raise TransformError(
+            f"Invalid aggregation '{text}'. Use column:function "
+            f"with one of: {', '.join(AGGREGATION_FUNCTIONS)}"
+        )
+    return column, func
+
+
+def aggregate(
+    df: pd.DataFrame, group_by: list[str], metrics: list[str]
+) -> pd.DataFrame:
+    """Group rows and compute metrics such as 'quantity:sum'.
+
+    Rows with a missing group key are left out of the result. Missing values
+    inside a metric column are skipped. Output columns are named
+    '<column>_<function>'.
+    """
+    if not group_by:
+        raise TransformError("At least one group-by column is required")
+    if not metrics:
+        raise TransformError("At least one metric is required, e.g. salary:mean")
+
+    keys = [_resolve_column(df, c) for c in group_by]
+
+    named = {}
+    for text in metrics:
+        column, func = parse_aggregation(text)
+        column = _resolve_column(df, column)
+
+        if column in keys:
+            raise TransformError(f"Column '{column}' cannot be both a group key and a metric")
+        # Only 'count' makes sense on non-numeric columns
+        if func != "count" and not pd.api.types.is_numeric_dtype(df[column]):
+            raise TransformError(
+                f"Function '{func}' needs a numeric column, but '{column}' is not numeric"
+            )
+        named[f"{column}_{func}"] = (column, func)
+
+    return df.groupby(keys, dropna=True).agg(**named).reset_index()
+
+
+def find_outliers(
+    df: pd.DataFrame, column: str, factor: float = 1.5
+) -> pd.Series:
+    """Flag outliers with the IQR rule and return a boolean Series.
+
+    A value is an outlier if it is below Q1 - factor * IQR or above
+    Q3 + factor * IQR. Missing values are never flagged.
+    """
+    if factor <= 0:
+        raise TransformError("The outlier factor must be greater than zero")
+
+    name = _resolve_numeric(df, [column])[0]
+    series = df[name]
+    values = series.dropna().to_numpy(dtype=float)
+    if values.size == 0:
+        return pd.Series(False, index=df.index)
+
+    q1, q3 = np.percentile(values, [25, 75])
+    spread = factor * (q3 - q1)
+    return (series < q1 - spread) | (series > q3 + spread)
+
+
+def normalize_columns(
+    df: pd.DataFrame, columns: list[str], method: str = "minmax"
+) -> pd.DataFrame:
+    """Add scaled copies of numeric columns as '<column>_<method>'.
+
+    minmax rescales values to the range 0..1; zscore centers them on the mean
+    in units of standard deviation. Missing values stay missing, and a column
+    with no spread is scaled to 0.
+    """
+    if method not in SCALING_METHODS:
+        raise TransformError(
+            f"Unknown scaling method '{method}'. Choose from: {', '.join(SCALING_METHODS)}"
+        )
+
+    result = df.copy()
+    for name in _resolve_numeric(df, columns):
+        values = df[name].to_numpy(dtype=float)
+        scaled = np.full(values.shape, np.nan)
+        valid = ~np.isnan(values)
+
+        if valid.any():
+            present = values[valid]
+            if method == "minmax":
+                low, spread = present.min(), present.max() - present.min()
+                scaled[valid] = (present - low) / spread if spread > 0 else 0.0
+            else:
+                std = present.std(ddof=1) if present.size > 1 else 0.0
+                scaled[valid] = (present - present.mean()) / std if std > 0 else 0.0
+
+        result[f"{name}_{method}"] = scaled
+
+    return result
