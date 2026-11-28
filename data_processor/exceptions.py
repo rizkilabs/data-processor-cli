@@ -15,3 +15,7 @@ class ValidationError(DataProcessorError):
     
 class RuleConfigError(DataProcessorError):
     """Raised when a validation rules file is missing or invalid."""
+
+    
+class TransformError(DataProcessorError):
+    """Raised when a transformation cannot be applied, e.g. a bad filter or column."""
