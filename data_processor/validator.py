@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from numbers import Real
@@ -12,6 +13,7 @@ import pandas as pd
 
 from data_processor.exceptions import ValidationError
 
+import logging
 # Simple email check: text@domain.tld with no spaces
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}"
 
@@ -194,6 +196,11 @@ def allowed_values(column: str, allowed) -> Rule:
 
 def validate_dataset(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationResult:
     """Apply every rule to the DataFrame and collect all issues."""
+    rules = list(rules)
+    if not rules:
+        raise ValidationError("No validation rules were provided")
+
+    logger.info("Validating %d rows against %d rules", len(df), len(rules))
     result = ValidationResult(total_rows=len(df))
 
     for rule in rules:
@@ -204,7 +211,17 @@ def validate_dataset(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationResul
             )
 
         column = df[rule.column]
-        violations = rule.find_violations(column).to_numpy(dtype=bool)
+        try:
+            violations = rule.find_violations(column).to_numpy(dtype=bool)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                f"Rule '{rule.name}' failed on column '{rule.column}': {exc}"
+            ) from exc
+
+        logger.debug(
+            "Rule '%s' on column '%s': %d violations",
+            rule.name, rule.column, int(violations.sum()),
+        )
 
         for position in np.flatnonzero(violations):
             result.issues.append(
@@ -217,8 +234,12 @@ def validate_dataset(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationResul
                 )
             )
 
+    logger.info(
+        "Validation finished: %d issues in %d rows",
+        len(result.issues),
+        len(result.invalid_rows),
+    )
     return result
-
 
 def split_by_validity(
     df: pd.DataFrame, result: ValidationResult

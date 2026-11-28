@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+logger = logging.getLogger(__name__)
 import json
 from pathlib import Path
 
 from data_processor.exceptions import RuleConfigError
+logger = logging.getLogger(__name__)
 from data_processor.validator import (
     Rule,
     allowed_values,
@@ -59,10 +61,14 @@ def load_rules(path) -> list[Rule]:
     try:
         with file_path.open(encoding="utf-8") as handle:
             specs = json.load(handle)
+    except OSError as exc:
+        raise RuleConfigError(f"Cannot read rules file {file_path}: {exc}") from exc
     except ValueError as exc:  # covers invalid JSON and bad text encoding
         raise RuleConfigError(f"Rules file is not valid JSON: {exc}") from exc
 
     if not isinstance(specs, list) or not specs:
         raise RuleConfigError("Rules file must contain a non-empty JSON list of rules")
 
-    return [build_rule(spec) for spec in specs]
+    rules = [build_rule(spec) for spec in specs]
+    logger.info("Loaded %d rules from %s", len(rules), file_path)
+    return rules

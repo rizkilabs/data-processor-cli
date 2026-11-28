@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import operator
 import re
 
@@ -9,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from data_processor.exceptions import TransformError
+logger = logging.getLogger(__name__)
 
 # Statistics reported by describe_numeric, in column order
 STAT_NAMES = ["count", "mean", "std", "min", "q1", "median", "q3", "max"]
@@ -146,10 +148,13 @@ def filter_rows(df: pd.DataFrame, conditions: list[str]) -> pd.DataFrame:
         series = result[column]
         value = _convert_filter_value(series, column, symbol, raw_value)
 
-        mask = series.notna() & _COMPARISONS[symbol](series, value)
+                mask = series.notna() & _COMPARISONS[symbol](series, value)
         result = result[mask.fillna(False).astype(bool)]
+        logger.debug("Filter '%s' kept %d rows", text, len(result))
 
-    return result.reset_index(drop=True)
+    result = result.reset_index(drop=True)
+    logger.info("Filtered %d rows down to %d", len(df), len(result))
+    return result
 
 
 def sort_rows(
@@ -213,8 +218,9 @@ def aggregate(
             )
         named[f"{column}_{func}"] = (column, func)
 
-    return df.groupby(keys, dropna=True).agg(**named).reset_index()
-
+    grouped = df.groupby(keys, dropna=True).agg(**named).reset_index()
+    logger.info("Aggregated %d rows into %d groups", len(df), len(grouped))
+    return grouped
 
 def find_outliers(
     df: pd.DataFrame, column: str, factor: float = 1.5
