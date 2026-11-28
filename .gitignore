@@ -12,3 +12,7 @@ output/
 # IDE
 .vscode/
 .idea/
+
+# Test artifacts
+.pytest_cache/
+.coverage
