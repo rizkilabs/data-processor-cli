@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import loggin
 import sys
 from pathlib import Path
 
 import pandas as pd
 
 from data_processor import __version__
+
 from data_processor.cleaner import (
     NUMERIC_FILL_STRATEGIES,
     CleaningConfig,
@@ -20,6 +22,8 @@ from data_processor.exceptions import (
     DataWriteError,
     TransformError,
 )
+
+from data_processor.logging_config import setup_logging
 from data_processor.reader import read_dataset
 from data_processor.rules_loader import load_rules
 from data_processor.transformer import (
@@ -39,6 +43,16 @@ EXIT_INTERRUPTED = 130
 
 # Maximum rows printed to the terminal when no --output file is given
 PREVIEW_ROWS = 20
+
+logger = logging.getLogger(__name__)
+
+# Options that write a file, with the flag name shown in error messages
+FILE_OPTIONS = {
+    "output": "--output",
+    "valid_output": "--valid-output",
+    "invalid_output": "--invalid-output",
+    "log_file": "--log-file",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -101,13 +115,16 @@ def emit(df: pd.DataFrame, output: str | None, decimals: int | None = None) -> N
 
 
 def check_output_paths(args: argparse.Namespace) -> None:
-    """Refuse to overwrite the input file with a result file."""
-    input_path = Path(args.input).resolve()
-    for name in ("output", "valid_output", "invalid_output"):
-        target = getattr(args, name, None)
-        if target and Path(target).resolve() == input_path:
-            raise DataWriteError("The output file must be different from the input file")
+    """Refuse to overwrite an input file (data or rules) with a result or log file."""
+    protected = {Path(args.input).resolve()}
+    rules = getattr(args, "rules", None)
+    if rules:
+        protected.add(Path(rules).resolve())
 
+    for name, flag in FILE_OPTIONS.items():
+        target = getattr(args, name, None)
+        if target and Path(target).resolve() in protected:
+            raise DataWriteError(f"{flag} must not point to an input file ({target})")
 
 def load_and_clean(args: argparse.Namespace) -> pd.DataFrame:
     """Read the input file, clean it, print the report, and return the data."""
@@ -183,6 +200,10 @@ def cmd_filter(args: argparse.Namespace) -> int:
         result = sort_rows(result, args.sort, descending=args.desc)
 
     print(f"Matched {len(result)} of {len(df)} rows")
+        print(f"Matched {len(result)} of {len(df)} rows")
+    if result.empty:
+        logger.warning("No rows matched the filter, so the result is empty")
+    emit(result, args.output)
     emit(result, args.output)
     return EXIT_OK
 
@@ -237,6 +258,20 @@ def build_common_parser() -> argparse.ArgumentParser:
         nargs="+",
         metavar="COLUMN",
         help="columns to treat as dates (default: columns with 'date' in the name)",
+    )
+
+        logging_group = common.add_argument_group("logging options")
+    logging_group.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="show more log messages on stderr (-v for info, -vv for debug)",
+    )
+    logging_group.add_argument(
+        "--log-file",
+        metavar="PATH",
+        help="write a detailed debug log to this file",
     )
     return common
 
@@ -318,12 +353,32 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI and return an exit code."""
     args = build_parser().parse_args(argv)
+
+    # Set up logging first. Errors here cannot be logged, so print them directly.
     try:
         check_output_paths(args)
+        setup_logging(args.verbose, args.log_file)
+    except DataProcessorError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+
+    settings = {key: value for key, value in vars(args).items() if key != "handler"}
+    logger.debug("Running command '%s' with settings: %s", args.command, settings)
+
+    try:
         return args.handler(args)
-    except (DataProcessorError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    except DataProcessorError as exc:
+        logger.error("%s", exc)
         return EXIT_ERROR
     except KeyboardInterrupt:
-        print("Interrupted", file=sys.stderr)
+        logger.warning("Interrupted by user")
         return EXIT_INTERRUPTED
+    except Exception as exc:  # last resort: a bug we did not anticipate
+        logger.error(
+            "Unexpected error (%s): %s. "
+            "Re-run with -vv or --log-file PATH for the full traceback",
+            type(exc).__name__,
+            exc,
+        )
+        logger.debug("Traceback:", exc_info=True)
+        return EXIT_ERROR
