@@ -7,3 +7,7 @@ class DataProcessorError(Exception):
 
 class DataLoadError(DataProcessorError):
     """Raised when a dataset cannot be read or parsed."""
+
+
+class ValidationError(DataProcessorError):
+    """Raised when validation cannot run, e.g. a rule points to a missing column."""
