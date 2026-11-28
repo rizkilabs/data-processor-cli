@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "name": "Alice Johnson",
+    "email": "alice@example.com",
+    "age": 28,
+    "join_date": "2023-01-15",
+    "salary": 5000
+  },
+  {
+    "id": 2,
+    "name": "Bob Smith",
+    "email": "bob@example",
+    "age": "thirty",
+    "join_date": "2023-02-30",
+    "salary": 4500
+  },
+  {
+    "id": 3,
+    "name": "Carol White",
+    "email": null,
+    "age": 35,
+    "join_date": "2023-03-10",
+    "salary": null
+  },
+  {
+    "id": 3,
+    "name": "Carol White",
+    "email": null,
+    "age": 35,
+    "join_date": "2023-03-10",
+    "salary": null
+  },
+  {
+    "id": 4,
+    "name": "  David Lee  ",
+    "email": "david@example.com",
+    "age": 41,
+    "join_date": "15/04/2023",
+    "salary": 6200
+  }
+]

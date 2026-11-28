@@ -1,0 +1,9 @@
+id,name,email,age,join_date,salary
+1,Alice Johnson,alice@example.com,28,2023-01-15,5000
+2,Bob Smith,bob@example,thirty,2023-02-30,4500
+3,Carol White,,35,2023-03-10,
+2,Bob Smith,bob@example,thirty,2023-02-30,4500
+4,  David Lee  ,david@example.com,41,15/04/2023,6200
+5,Eve Adams,eve@example.com,-5,2023-05-20,abc
+6,,frank@example.com,29,2023-06-01,5300
+1,Alice Johnson,alice@example.com,28,2023-01-15,5000
