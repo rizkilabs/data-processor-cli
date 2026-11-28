@@ -1,12 +1,15 @@
-"""Clean raw DataFrames: whitespace, null tokens, duplicates, types, and missing values."""
-
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+
+from data_processor.exceptions import CleaningError
+
+logger = logging.getLogger(__name__)
 
 # Text values treated as missing (compared case-insensitively)
 NULL_TOKENS = {"", "n/a", "null", "none", "nan", "-"}
@@ -64,13 +67,23 @@ def _check_columns(df: pd.DataFrame, columns: list[str]) -> None:
     """Raise a clear error if any requested column is not in the DataFrame."""
     unknown = [c for c in columns if c not in df.columns]
     if unknown:
-        raise ValueError(f"Columns not found in dataset: {unknown}")
-
+        raise CleaningError(f"Columns not found in dataset: {unknown}")
 
 def normalize_column_names(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a copy of the DataFrame with normalized column names."""
+    """Return a copy of the DataFrame with normalized column names.
+
+    Raises:
+        CleaningError: If two columns end up with the same name, e.g. 'Name' and 'name'.
+    """
+    names = [_normalize_name(c) for c in df.columns]
+    duplicated = sorted({name for name in names if names.count(name) > 1})
+    if duplicated:
+        raise CleaningError(
+            f"Duplicate column names after normalization: {duplicated}"
+        )
+
     df = df.copy()
-    df.columns = [_normalize_name(c) for c in df.columns]
+    df.columns = names
     return df
 
 
@@ -148,40 +161,22 @@ def convert_dates(df: pd.DataFrame, columns: list[str]) -> tuple[pd.DataFrame, i
     return df, invalid
 
 
-def fill_missing(
-    df: pd.DataFrame, numeric_fill: str, text_fill: str | None
-) -> tuple[pd.DataFrame, int]:
-    """Fill missing numeric and text values; returns the DataFrame and fill count."""
+def normalize_column_names(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy of the DataFrame with normalized column names.
+
+    Raises:
+        CleaningError: If two columns end up with the same name, e.g. 'Name' and 'name'.
+    """
+    names = [_normalize_name(c) for c in df.columns]
+    duplicated = sorted({name for name in names if names.count(name) > 1})
+    if duplicated:
+        raise CleaningError(
+            f"Duplicate column names after normalization: {duplicated}"
+        )
+
     df = df.copy()
-    filled = 0
-
-    if numeric_fill != "none":
-        for col in df.select_dtypes(include="number").columns:
-            missing = df[col].isna()
-            # Skip complete columns and columns with nothing to base a fill on
-            if not missing.any() or missing.all():
-                continue
-
-            values = df[col].to_numpy(dtype=float)
-            if numeric_fill == "median":
-                fill_value = np.nanmedian(values)
-            elif numeric_fill == "mean":
-                fill_value = np.nanmean(values)
-            else:  # "zero"
-                fill_value = 0.0
-
-            df.loc[missing, col] = fill_value
-            filled += int(missing.sum())
-
-    if text_fill is not None:
-        for col in _text_columns(df):
-            missing_count = int(df[col].isna().sum())
-            if missing_count:
-                df[col] = df[col].fillna(text_fill)
-                filled += missing_count
-
-    return df, filled
-
+    df.columns = names
+    return df
 
 def clean_dataset(
     df: pd.DataFrame, config: CleaningConfig | None = None
@@ -189,12 +184,13 @@ def clean_dataset(
     """Run the full cleaning pipeline and return the cleaned data with a report."""
     config = config or CleaningConfig()
     if config.numeric_fill not in NUMERIC_FILL_STRATEGIES:
-        raise ValueError(
+        raise CleaningError(
             f"Invalid numeric_fill '{config.numeric_fill}'. "
             f"Choose from: {sorted(NUMERIC_FILL_STRATEGIES)}"
         )
 
     report = CleaningReport(rows_before=len(df))
+    logger.info("Cleaning %d rows (numeric fill: %s)", len(df), config.numeric_fill)
 
     df = normalize_column_names(df)
     df = standardize_text(df)
@@ -208,6 +204,11 @@ def clean_dataset(
     before = len(df)
     df = df.drop_duplicates()
     report.duplicates_removed = before - len(df)
+    logger.info(
+        "Removed %d empty rows and %d duplicate rows",
+        report.empty_rows_removed,
+        report.duplicates_removed,
+    )
 
     # Resolve which columns are dates and which are numeric
     if config.date_columns is None:
@@ -222,8 +223,17 @@ def clean_dataset(
         numeric_columns = [_normalize_name(c) for c in config.numeric_columns]
         _check_columns(df, numeric_columns)
 
+    logger.debug("Date columns: %s", date_columns)
+    logger.debug("Numeric columns: %s", numeric_columns)
+
     df, report.invalid_dates = convert_dates(df, date_columns)
     df, report.invalid_numeric_values = convert_numeric(df, numeric_columns)
+    if report.invalid_dates or report.invalid_numeric_values:
+        logger.info(
+            "Found %d invalid dates and %d invalid numbers (set to missing)",
+            report.invalid_dates,
+            report.invalid_numeric_values,
+        )
 
     # Drop rows that are missing a required value
     required = [_normalize_name(c) for c in config.required_columns]
@@ -232,10 +242,14 @@ def clean_dataset(
         before = len(df)
         df = df.dropna(subset=required)
         report.rows_missing_required = before - len(df)
+        logger.info("Dropped %d rows missing required values", report.rows_missing_required)
 
     df, report.missing_values_filled = fill_missing(
         df, config.numeric_fill, config.text_fill
     )
 
     report.rows_after = len(df)
+    logger.info(
+        "Cleaning finished: %d rows kept out of %d", report.rows_after, report.rows_before
+    )
     return df.reset_index(drop=True), report
