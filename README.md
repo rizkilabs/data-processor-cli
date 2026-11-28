@@ -108,6 +108,8 @@ python -m data_processor aggregate sample_data/sales.csv --group-by region --met
 | `--required`        | Drop rows with no value in these columns                         |
 | `--numeric-columns` | Columns to treat as numbers (default: auto-detect)               |
 | `--date-columns`    | Columns to treat as dates (default: names containing `date`)     |
+| `-v`, `--verbose`   | Show log messages on stderr (`-v` info, `-vv` debug)             |
+| `--log-file`        | Write a detailed debug log to a file                             |
 
 ### Exit codes
 
@@ -117,6 +119,33 @@ python -m data_processor aggregate sample_data/sales.csv --group-by region --met
 | 1    | Error (bad file, bad option, etc.) |
 | 2    | Invalid command-line usage         |
 | 3    | Validation found issues            |
+
+## Logging and Error Handling
+
+Results go to stdout; log messages go to stderr, so redirecting output
+never mixes the two.
+
+| Level     | Used for                                      | Console |
+| --------- | --------------------------------------------- | ------- |
+| `ERROR`   | An operation failed                           | always  |
+| `WARNING` | Suspicious situations, e.g. an empty result   | always  |
+| `INFO`    | Progress of each stage and row counts         | `-v`    |
+| `DEBUG`   | Detected columns, per-rule results, arguments | `-vv`   |
+
+```bash
+# Show progress
+python -m data_processor clean sample_data/messy_users.csv -v
+
+# Keep a full debug log in a file
+python -m data_processor validate sample_data/messy_users.csv \
+  --rules sample_data/rules_users.json --log-file output/run.log
+```
+
+Errors are reported as a single `ERROR:` line without a traceback. Handled
+cases include missing, empty, malformed, or wrongly encoded files, unsupported
+formats, unknown columns, invalid filters and rules, duplicate column names,
+and output paths that would overwrite an input file. An unexpected bug is
+also reported briefly; the full traceback is available with `-vv` or in the log file.
 
 ## Setup
 
