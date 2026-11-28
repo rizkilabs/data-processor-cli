@@ -1,0 +1,17 @@
+[
+  { "column": "id", "rule": "not_null" },
+  { "column": "id", "rule": "unique" },
+  { "column": "name", "rule": "not_null" },
+  { "column": "email", "rule": "not_null" },
+  { "column": "email", "rule": "email" },
+  { "column": "age", "rule": "not_null" },
+  { "column": "age", "rule": "range", "min": 0, "max": 120 },
+  { "column": "join_date", "rule": "not_null" },
+  {
+    "column": "join_date",
+    "rule": "date_range",
+    "min": "2000-01-01",
+    "max": "today"
+  },
+  { "column": "salary", "rule": "range", "min": 0 }
+]
