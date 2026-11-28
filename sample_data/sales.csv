@@ -1,0 +1,11 @@
+order_id,region,category,quantity,unit_price,order_date
+1001,North,Electronics,2,150.00,2023-01-05
+1002,South,Clothing,5,20.00,2023-01-07
+1003,North,Clothing,3,25.00,2023-01-10
+1004,East,Electronics,1,300.00,2023-02-01
+1005,South,Electronics,4,120.00,2023-02-14
+1006,North,Electronics,6,110.00,2023-03-03
+1007,East,Clothing,10,15.00,2023-03-15
+1008,South,Clothing,,22.00,2023-03-20
+1009,East,Electronics,2,N/A,2023-04-02
+1010,North,Clothing,7,18.00,2023-04-11
