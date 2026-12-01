@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from data_processor.exceptions import TransformError
+
 logger = logging.getLogger(__name__)
 
 # Statistics reported by describe_numeric, in column order
@@ -148,7 +149,7 @@ def filter_rows(df: pd.DataFrame, conditions: list[str]) -> pd.DataFrame:
         series = result[column]
         value = _convert_filter_value(series, column, symbol, raw_value)
 
-                mask = series.notna() & _COMPARISONS[symbol](series, value)
+        mask = series.notna() & _COMPARISONS[symbol](series, value)
         result = result[mask.fillna(False).astype(bool)]
         logger.debug("Filter '%s' kept %d rows", text, len(result))
 
@@ -165,7 +166,6 @@ def sort_rows(
     return df.sort_values(
         name, ascending=not descending, na_position="last", kind="stable"
     ).reset_index(drop=True)
-
 
 
 # Aggregation functions supported by aggregate()
@@ -221,6 +221,7 @@ def aggregate(
     grouped = df.groupby(keys, dropna=True).agg(**named).reset_index()
     logger.info("Aggregated %d rows into %d groups", len(df), len(grouped))
     return grouped
+
 
 def find_outliers(
     df: pd.DataFrame, column: str, factor: float = 1.5

@@ -1,6 +1,6 @@
 # Data Processor CLI
 
-![Tests](https://github.com/rizkilabs/data-processor-cli/actions/workflows/tests.yml/badge.svg)
+![Tests](https://github.com/rizkiskey/data-processor-cli/actions/workflows/tests.yml/badge.svg)
 
 A command-line tool to read, clean, validate, and process CSV/JSON datasets,
 built with Python, Pandas, and NumPy.
@@ -21,7 +21,7 @@ built with Python, Pandas, and NumPy.
 ## Installation
 
 ```bash
-git clone https://github.com/rizkilabs/data-processor-cli.git
+git clone https://github.com/rizkiskey/data-processor-cli.git
 cd data-processor-cli
 
 python -m venv .venv

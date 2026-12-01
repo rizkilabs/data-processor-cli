@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-logger = logging.getLogger(__name__)
 import json
+import logging
 from pathlib import Path
 
 from data_processor.exceptions import RuleConfigError
-logger = logging.getLogger(__name__)
 from data_processor.validator import (
     Rule,
     allowed_values,
@@ -17,6 +16,8 @@ from data_processor.validator import (
     numeric_range,
     unique,
 )
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_RULES = ["allowed_values", "date_range", "email", "not_null", "range", "unique"]
 

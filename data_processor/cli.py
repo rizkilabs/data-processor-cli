@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import loggin
+import logging
 import sys
 from pathlib import Path
 
 import pandas as pd
 
 from data_processor import __version__
-
 from data_processor.cleaner import (
     NUMERIC_FILL_STRATEGIES,
     CleaningConfig,
@@ -22,7 +21,6 @@ from data_processor.exceptions import (
     DataWriteError,
     TransformError,
 )
-
 from data_processor.logging_config import setup_logging
 from data_processor.reader import read_dataset
 from data_processor.rules_loader import load_rules
@@ -126,6 +124,7 @@ def check_output_paths(args: argparse.Namespace) -> None:
         if target and Path(target).resolve() in protected:
             raise DataWriteError(f"{flag} must not point to an input file ({target})")
 
+
 def load_and_clean(args: argparse.Namespace) -> pd.DataFrame:
     """Read the input file, clean it, print the report, and return the data."""
     raw = read_dataset(args.input)
@@ -200,10 +199,8 @@ def cmd_filter(args: argparse.Namespace) -> int:
         result = sort_rows(result, args.sort, descending=args.desc)
 
     print(f"Matched {len(result)} of {len(df)} rows")
-        print(f"Matched {len(result)} of {len(df)} rows")
     if result.empty:
         logger.warning("No rows matched the filter, so the result is empty")
-    emit(result, args.output)
     emit(result, args.output)
     return EXIT_OK
 
@@ -260,7 +257,7 @@ def build_common_parser() -> argparse.ArgumentParser:
         help="columns to treat as dates (default: columns with 'date' in the name)",
     )
 
-        logging_group = common.add_argument_group("logging options")
+    logging_group = common.add_argument_group("logging options")
     logging_group.add_argument(
         "-v",
         "--verbose",

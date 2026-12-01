@@ -1,3 +1,5 @@
+"""Clean raw DataFrames: whitespace, null tokens, duplicates, types, and missing values."""
+
 from __future__ import annotations
 
 import logging
@@ -68,6 +70,7 @@ def _check_columns(df: pd.DataFrame, columns: list[str]) -> None:
     unknown = [c for c in columns if c not in df.columns]
     if unknown:
         raise CleaningError(f"Columns not found in dataset: {unknown}")
+
 
 def normalize_column_names(df: pd.DataFrame) -> pd.DataFrame:
     """Return a copy of the DataFrame with normalized column names.
@@ -161,22 +164,49 @@ def convert_dates(df: pd.DataFrame, columns: list[str]) -> tuple[pd.DataFrame, i
     return df, invalid
 
 
-def normalize_column_names(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a copy of the DataFrame with normalized column names.
-
-    Raises:
-        CleaningError: If two columns end up with the same name, e.g. 'Name' and 'name'.
-    """
-    names = [_normalize_name(c) for c in df.columns]
-    duplicated = sorted({name for name in names if names.count(name) > 1})
-    if duplicated:
-        raise CleaningError(
-            f"Duplicate column names after normalization: {duplicated}"
-        )
-
+def fill_missing(
+    df: pd.DataFrame, numeric_fill: str, text_fill: str | None
+) -> tuple[pd.DataFrame, int]:
+    """Fill missing numeric and text values; returns the DataFrame and fill count."""
     df = df.copy()
-    df.columns = names
-    return df
+    filled = 0
+
+    if numeric_fill != "none":
+        for col in df.select_dtypes(include="number").columns:
+            missing = df[col].isna()
+            if not missing.any():
+                continue
+            if missing.all():
+                # There is nothing to base a fill value on
+                logger.warning("Column '%s' has no values, so it cannot be filled", col)
+                continue
+
+            values = df[col].to_numpy(dtype=float)
+            if numeric_fill == "median":
+                fill_value = np.nanmedian(values)
+            elif numeric_fill == "mean":
+                fill_value = np.nanmean(values)
+            else:  # "zero"
+                fill_value = 0.0
+
+            df.loc[missing, col] = fill_value
+            count = int(missing.sum())
+            filled += count
+            logger.debug(
+                "Filled %d missing values in '%s' with %s (%s)",
+                count, col, fill_value, numeric_fill,
+            )
+
+    if text_fill is not None:
+        for col in _text_columns(df):
+            missing_count = int(df[col].isna().sum())
+            if missing_count:
+                df[col] = df[col].fillna(text_fill)
+                filled += missing_count
+                logger.debug("Filled %d missing text values in '%s'", missing_count, col)
+
+    return df, filled
+
 
 def clean_dataset(
     df: pd.DataFrame, config: CleaningConfig | None = None

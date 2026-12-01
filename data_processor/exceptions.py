@@ -12,11 +12,11 @@ class DataLoadError(DataProcessorError):
 class ValidationError(DataProcessorError):
     """Raised when validation cannot run, e.g. a rule points to a missing column."""
 
-    
+
 class RuleConfigError(DataProcessorError):
     """Raised when a validation rules file is missing or invalid."""
 
-    
+
 class TransformError(DataProcessorError):
     """Raised when a transformation cannot be applied, e.g. a bad filter or column."""
 

@@ -13,7 +13,8 @@ import pandas as pd
 
 from data_processor.exceptions import ValidationError
 
-import logging
+logger = logging.getLogger(__name__)
+
 # Simple email check: text@domain.tld with no spaces
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}"
 
@@ -240,6 +241,7 @@ def validate_dataset(df: pd.DataFrame, rules: Iterable[Rule]) -> ValidationResul
         len(result.invalid_rows),
     )
     return result
+
 
 def split_by_validity(
     df: pd.DataFrame, result: ValidationResult

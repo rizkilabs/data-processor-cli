@@ -1,11 +1,12 @@
 """Write DataFrames to CSV or JSON files."""
 
+import logging
 from pathlib import Path
 
-import logging
 import pandas as pd
 
 from data_processor.exceptions import DataWriteError
+
 logger = logging.getLogger(__name__)
 
 SUPPORTED_OUTPUT_EXTENSIONS = {".csv", ".json"}
@@ -48,5 +49,5 @@ def write_dataset(df: pd.DataFrame, path) -> None:
             data.to_json(file_path, orient="records", indent=2, force_ascii=False)
     except OSError as exc:
         raise DataWriteError(f"Cannot write {file_path}: {exc}") from exc
-        
+
     logger.info("Wrote %d rows to %s", len(df), file_path)
